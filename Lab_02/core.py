@@ -1,4 +1,4 @@
-
+"""Чисті функції функціонального конвеєра успішності студентів."""
 
 from __future__ import annotations
 
@@ -10,23 +10,33 @@ from typing_extensions import NotRequired
 
 
 class Student(TypedDict):
-   
-
     id: int
     name: str
     group: str
-    lab_scores: list[float]
+    scores: list[float]
     total_score: NotRequired[float]
     avg_score: NotRequired[float]
     final_score: NotRequired[float]
 
 
-Stats = dict[str, float]
+class Stats(TypedDict):
+    count: float
+    sum_avg: float
+    group_avg: dict[str, float]
+
+
+class _Accumulator(TypedDict):
+    count: float
+    sum_avg: float
+    group_sums: dict[str, float]
+    group_counts: dict[str, float]
+
+
 Transform = Callable[[Iterable[Student]], Iterable[Student]]
 
 
 def compose(*functions: Callable[[Any], Any]) -> Callable[[Any], Any]:
-    
+    """Композиція функцій справа наліво."""
 
     def composed(value: Any) -> Any:
         result = value
@@ -37,12 +47,26 @@ def compose(*functions: Callable[[Any], Any]) -> Callable[[Any], Any]:
     return composed
 
 
+def filter_by_min_scores(min_scores: int = 3) -> Transform:
+    """Залишає студентів, які мають достатню кількість оцінок."""
+    return lambda students: (
+        student for student in students if len(student["scores"]) >= min_scores
+    )
+
+
+def normalize_names() -> Transform:
+    """Нормалізує імена, не змінюючи вхідні записи."""
+    return lambda students: (
+        {**student, "name": student["name"].strip().title()} for student in students
+    )
+
+
 def with_score_statistics() -> Transform:
-    
+    """Додає суму та середній бал за наявними оцінками."""
 
     def transform(students: Iterable[Student]) -> Iterator[Student]:
         for student in students:
-            scores = student["lab_scores"]
+            scores = student["scores"]
             total = float(sum(scores))
             average = total / len(scores) if scores else 0.0
             yield {
@@ -56,7 +80,7 @@ def with_score_statistics() -> Transform:
 
 
 def apply_group_bonus(group: str, bonus: float) -> Transform:
-    
+    """Додає бонус середньому балу студентів вибраної групи."""
 
     def transform(students: Iterable[Student]) -> Iterator[Student]:
         for student in students:
@@ -69,22 +93,9 @@ def apply_group_bonus(group: str, bonus: float) -> Transform:
     return transform
 
 
-def only_admitted(min_average: float) -> Transform:
-    
-    return lambda students: (
-        student
-        for student in students
-        if float(student.get("avg_score", 0.0)) >= min_average
-    )
+def sort_and_take(top_n: int) -> Callable[[Iterable[Student]], list[Student]]:
+    """Сортує за фінальним балом, ID використовує як тай-брейкер."""
 
-
-def normalize_names() -> Transform:
-    return lambda students: (
-        {**student, "name": student["name"].strip().title()} for student in students
-    )
-
-
-def sort_and_take(top_n: int) -> Transform:
     def transform(students: Iterable[Student]) -> list[Student]:
         ordered = sorted(
             students,
@@ -100,35 +111,55 @@ def sort_and_take(top_n: int) -> Transform:
 
 def build_pipeline(
     top_n: int = 5,
+    min_scores: int = 3,
     bonus_group: str = "ІПЗ-21",
     bonus: float = 5.0,
-    min_average: float = 60.0,
 ) -> Callable[[Iterable[Student]], list[Student]]:
+    """Створює конвеєр обробки успішності студентів."""
     pipeline = compose(
         sort_and_take(top_n),
-        only_admitted(min_average),
         apply_group_bonus(bonus_group, bonus),
         with_score_statistics(),
+        filter_by_min_scores(min_scores),
         normalize_names(),
     )
     return cast(Callable[[Iterable[Student]], list[Student]], pipeline)
 
 
 def reduce_stats(students: Iterable[Student]) -> Stats:
-    initial: Stats = {"count": 0.0, "total_score": 0.0, "avg_score_sum": 0.0}
-    accumulated = reduce(
-        lambda acc, student: {
+    """Обчислює count, суму середніх балів і середній бал за групами."""
+    initial: _Accumulator = {
+        "count": 0.0,
+        "sum_avg": 0.0,
+        "group_sums": {},
+        "group_counts": {},
+    }
+
+    def accumulate(acc: _Accumulator, student: Student) -> _Accumulator:
+        group = student["group"]
+        group_sums = {
+            **acc["group_sums"],
+            group: acc["group_sums"].get(group, 0.0)
+            + float(student.get("final_score", student.get("avg_score", 0.0))),
+        }
+        group_counts = {
+            **acc["group_counts"],
+            group: acc["group_counts"].get(group, 0.0) + 1.0,
+        }
+        return {
             "count": acc["count"] + 1.0,
-            "total_score": acc["total_score"] + float(student.get("total_score", 0.0)),
-            "avg_score_sum": acc["avg_score_sum"]
-            + float(student.get("avg_score", 0.0)),
-        },
-        students,
-        initial,
-    )
-    count = accumulated["count"]
+            "sum_avg": acc["sum_avg"] + float(student.get("avg_score", 0.0)),
+            "group_sums": group_sums,
+            "group_counts": group_counts,
+        }
+
+    accumulated = reduce(lambda acc, student: accumulate(acc, student), students, initial)
+    group_avg = {
+        group: total / accumulated["group_counts"][group]
+        for group, total in accumulated["group_sums"].items()
+    }
     return {
-        "count": count,
-        "total_score": accumulated["total_score"],
-        "avg_score": accumulated["avg_score_sum"] / count if count else 0.0,
+        "count": accumulated["count"],
+        "sum_avg": accumulated["sum_avg"],
+        "group_avg": group_avg,
     }
