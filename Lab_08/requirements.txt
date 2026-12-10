@@ -1,1 +1,2 @@
-pytest>=7.0\nmypy>=1.8\n
+pytest>=7.0
+mypy>=1.8

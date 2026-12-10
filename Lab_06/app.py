@@ -1,69 +1,124 @@
-"""Демонстрація композиції декораторів для сервісної функції."""
+"""Надійний клієнт зовнішнього API: endpoint-closure, @retries і @timed."""
+
 from __future__ import annotations
 
-from closures import make_counter, make_logger
-from decorators import cached, retries, timed
+from collections.abc import Callable, Sequence
+
+from closures import (
+    ApiRequest,
+    make_counter,
+    make_endpoint,
+    make_fake_time,
+    make_logger,
+)
+from decorators import retries, timed
+
+Transport = Callable[[ApiRequest], dict[str, object]]
+Outcome = dict[str, object] | BaseException
 
 
-def build_service(order: str = "cache_outer"):
-    """Створює сервіс із заданим порядком декораторів і спільним станом."""
-    logs: list[str] = []
-    logger = make_logger("SERVICE", logs.append)
+class ApiError(Exception):
+    """Помилка клієнта (наприклад, HTTP 404): повторювати такий запит марно."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(f"HTTP {status}")
+        self.status = status
+
+
+def make_flaky_transport(
+    outcomes: Sequence[Outcome],
+) -> tuple[Transport, Callable[[], int]]:
+    """Імітує нестабільний API: по черзі віддає заздалегідь задані результати.
+
+    Повертає транспорт і лічильник звернень (без реальної мережі).
+    """
+    queue = iter(outcomes)
     calls = make_counter()
-    attempts_by_user: dict[int, int] = {}
 
-    def unstable_fetch(user_id: int) -> dict[str, object]:
+    def transport(request: ApiRequest) -> dict[str, object]:
         calls()
-        attempts_by_user[user_id] = attempts_by_user.get(user_id, 0) + 1
-        if attempts_by_user[user_id] < 3:
-            raise TimeoutError(f"тимчасова помилка для користувача {user_id}")
-        return {"user_id": user_id, "name": f"User {user_id}"}
+        outcome = next(queue)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
 
-    retry_layer = retries(
-        attempts=3, delay=0.1, backoff=2.0, jitter=0.0,
-        sleep=lambda _seconds: None, logger=logger,
-    )(unstable_fetch)
-    timed_retry = timed(
-        "service", unit="ms", logger=logger, clock=_fake_clock()
-    )(retry_layer)
-
-    if order == "cache_outer":
-        service = cached(ttl=30.0)(timed_retry)
-    elif order == "retry_outer":
-        service = timed(
-            "service", unit="ms", logger=logger, clock=_fake_clock()
-        )(retries(
-            attempts=3, delay=0.1, backoff=2.0, sleep=lambda _seconds: None,
-            logger=logger,
-        )(cached(ttl=30.0)(unstable_fetch)))
-    else:
-        raise ValueError("order має бути 'cache_outer' або 'retry_outer'.")
-
-    return service, calls, logs
+    return transport, lambda: calls() - 1
 
 
-def _fake_clock():
-    """Повертає годинник із детермінованим кроком для демонстраційного логу."""
-    ticks = iter(i * 0.001 for i in range(1000))
-    return lambda: next(ticks)
+def build_client(
+    endpoint: Callable[..., ApiRequest],
+    transport: Transport,
+    *,
+    attempts: int = 3,
+    delay: float = 0.1,
+    backoff: float = 2.0,
+    jitter: float = 0.0,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+    logger: Callable[[str], None],
+    random_fn: Callable[[], float] = lambda: 0.0,
+) -> Callable[[int], dict[str, object]]:
+    """Збирає клієнт: timed ззовні (усі спроби разом), retries всередині."""
+
+    @timed("get_user", unit="ms", logger=logger, clock=clock)
+    @retries(
+        attempts=attempts,
+        exceptions=(TimeoutError, ConnectionError),
+        delay=delay,
+        backoff=backoff,
+        jitter=jitter,
+        sleep=sleep,
+        logger=logger,
+        random_fn=random_fn,
+    )
+    def get_user(user_id: int) -> dict[str, object]:
+        """Отримує профіль користувача через зовнішнє API."""
+        return transport(endpoint(f"users/{user_id}", fields="id,name"))
+
+    return get_user
+
+
+def demo_scenario(title: str, outcomes: Sequence[Outcome]) -> None:
+    logs: list[str] = []
+    logger = make_logger("API", logs.append)
+    clock, sleep = make_fake_time()
+    transport, calls = make_flaky_transport(outcomes)
+    endpoint = make_endpoint("https://api.example.com/", token="secret", timeout=2.0)
+    client = build_client(
+        endpoint,
+        transport,
+        jitter=0.02,
+        sleep=sleep,
+        clock=clock,
+        logger=logger,
+        random_fn=lambda: 0.5,
+    )
+    print(f"\n--- {title} ---")
+    try:
+        print("Результат:", client(42))
+    except (TimeoutError, ConnectionError, ApiError) as error:
+        print("Помилка:", repr(error))
+    print("Звернень до API:", calls())
+    for line in logs:
+        print(" ", line)
 
 
 def main() -> None:
-    print("=== Лабораторна робота 6 — варіант 15 ===")
-    for order in ("cache_outer", "retry_outer"):
-        service, calls, logs = build_service(order)
-        print(f"\nПорядок: {order}")
-        print("Перший виклик:", service(7))
-        print("Повторний виклик:", service(7))
-        print("Кількість звернень до сервісної функції:", calls() - 1)
-        print("Лог:")
-        for line in logs:
-            print(" ", line)
-        print("Очищення кешу та повторний виклик:")
-        clear = getattr(service, "cache_clear", None)
-        if clear is not None:
-            clear()
-        print(service(7))
+    print("=== Лабораторна робота 6 — варіант 2 ===")
+    request = make_endpoint("https://api.example.com/", token="secret")(
+        "users/42", fields="id,name"
+    )
+    print("Запит:", request.url, "| timeout =", request.timeout)
+    user = {"id": 42, "name": "Alice"}
+    demo_scenario("Успіх з першої спроби", [user])
+    demo_scenario(
+        "Тимчасові збої, успіх на 3-й спробі",
+        [TimeoutError("timeout"), ConnectionError("reset"), user],
+    )
+    demo_scenario(
+        "Вичерпано спроби", [TimeoutError("t1"), TimeoutError("t2"), TimeoutError("t3")]
+    )
+    demo_scenario("Помилка клієнта не повторюється", [ApiError(404), user])
 
 
 if __name__ == "__main__":

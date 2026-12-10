@@ -1,12 +1,23 @@
-Лабораторна робота №7 — варіант 15
-Top-3 зданих лабораторних робіт:
-1. Maria Shevchenko: 96.0 балів; спроб: 2; лабораторна №1
-2. Oleksandr Kovalenko: 92.0 балів; спроб: 1; лабораторна №1
-3. Sofia Bondar: 90.0 балів; спроб: 3; лабораторна №3
+Лабораторна робота №7 — варіант 2
+Top-3 наявних товарів (ціни зі знижкою 10%):
+1. Mechanical Keyboard: рейтинг 4.8; ціна 89.0 → 80.1; на складі: 12
+2. Noise Cancelling Headphones: рейтинг 4.8; ціна 249.0 → 224.1; на складі: 7
+3. Standing Desk: рейтинг 4.7; ціна 459.0 → 413.1; на складі: 3
 
 Завантаження CSV через singledispatch:
-Кількість записів: 7
+Кількість записів: 10
+Вартість залишків (reduce): 16105.95
 
-Порівняння об'єктів LabResult:
-[LabResult(student='Bob', lab=1, score=93.0, attempts=1), LabResult(student='Carol', lab=1, score=93.0, attempts=2), LabResult(student='Alice', lab=1, score=87.0, attempts=2)]
-Найкращий результат: LabResult(student='Bob', lab=1, score=93.0, attempts=1)
+Сортування за (category, -price, name) через itemgetter:
+Accessories       89.0 Mechanical Keyboard
+Accessories       24.5 Wireless Mouse
+Electronics    1299.99 Laptop Pro 15
+Electronics      349.0 4K Monitor
+Electronics      249.0 Noise Cancelling Headphones
+Electronics       59.9 Webcam Hd
+Furniture        459.0 Standing Desk
+Home              29.9 Desk Lamp
+
+Порівняння об'єктів Product:
+[Product(name='Cable', category='Accessories', price=5.0, rating=4.5, stock=40), Product(name='Mouse', category='Accessories', price=25.0, rating=4.5, stock=10), Product(name='Keyboard', category='Accessories', price=45.0, rating=4.8, stock=5)]
+Найвищий порядок: Product(name='Keyboard', category='Accessories', price=45.0, rating=4.8, stock=5)

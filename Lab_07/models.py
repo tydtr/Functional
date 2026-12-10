@@ -1,30 +1,38 @@
-"""Предметна модель результату лабораторної роботи."""
+"""Предметна модель товару з каталогу."""
+
 from __future__ import annotations
+
 from functools import total_ordering
 
 
 @total_ordering
-class LabResult:
-    """Результат роботи; вищий бал і менша кількість спроб означають кращий результат."""
-    def __init__(self, student: str, lab: int, score: float, attempts: int) -> None:
-        self.student = student.strip().title()
-        self.lab = int(lab)
-        self.score = float(score)
-        self.attempts = int(attempts)
+class Product:
+    """Товар; порядок порівняння: rating, потім price, потім name."""
 
-    def _key(self) -> tuple[float, int, str]:
-        return (self.score, -self.attempts, self.student.casefold())
+    def __init__(
+        self, name: str, category: str, price: float, rating: float, stock: int
+    ) -> None:
+        self.name = " ".join(name.split()).title()
+        self.category = category.strip().title()
+        self.price = float(price)
+        self.rating = float(rating)
+        self.stock = int(stock)
+
+    def _key(self) -> tuple[float, float, str]:
+        return (self.rating, self.price, self.name.casefold())
 
     def __eq__(self, other: object) -> bool:
-        if not isinstance(other, LabResult):
+        if not isinstance(other, Product):
             return NotImplemented
         return self._key() == other._key()
 
     def __lt__(self, other: object) -> bool:
-        if not isinstance(other, LabResult):
+        if not isinstance(other, Product):
             return NotImplemented
         return self._key() < other._key()
 
     def __repr__(self) -> str:
-        return (f"LabResult(student={self.student!r}, lab={self.lab}, "
-                f"score={self.score}, attempts={self.attempts})")
+        return (
+            f"Product(name={self.name!r}, category={self.category!r}, "
+            f"price={self.price}, rating={self.rating}, stock={self.stock})"
+        )

@@ -1,14 +1,21 @@
+"""Текстове представлення логічних виразів."""
+
 from __future__ import annotations
+
 from typing import assert_never
-from model import And, Eq, Not, Or, Query
-def render_query(query: Query) -> str:
-    match query:
-        case Eq(field=field, value=value, operator="=="):
-            return f"{field.name} == {value!r}"
+
+from model import And, Bool, Expr, Not, Or
+
+
+def render(expr: Expr) -> str:
+    """Повертає повністю дужковий запис виразу."""
+    match expr:
+        case Bool(value=value):
+            return "True" if value else "False"
         case And(left=left, right=right):
-            return f"({render_query(left)} AND {render_query(right)})"
+            return f"({render(left)} AND {render(right)})"
         case Or(left=left, right=right):
-            return f"({render_query(left)} OR {render_query(right)})"
-        case Not(query=inner):
-            return f"(NOT {render_query(inner)})"
-    assert_never(query)
+            return f"({render(left)} OR {render(right)})"
+        case Not(operand=operand):
+            return f"(NOT {render(operand)})"
+    assert_never(expr)

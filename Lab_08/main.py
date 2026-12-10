@@ -1,22 +1,29 @@
+"""Демонстраційний запуск лабораторної роботи №8, варіант 2."""
+
 from __future__ import annotations
-from evaluator import eval_query
-from model import And, Eq, Field, Not, Or
-from pretty import render_query
+
+from evaluator import Formula, depth, eval_expr, evaluate_all, node_count
+from model import And, Bool, Expr, Not, Or
+from pretty import render
+
+
 def main() -> None:
-    records: list[dict[str, object]] = [
-        {"name": "Anna", "age": 20, "city": "Lviv", "active": True},
-        {"name": "Oleh", "age": 17, "city": "Kyiv", "active": True},
-        {"name": "Iryna", "age": 22, "city": "Lviv", "active": False},
-        {"name": "Mark", "age": 19, "city": "Odesa", "active": True},
-        {"name": "Sofiia", "age": 19, "city": "Lviv", "active": True},
+    expressions: list[Expr] = [
+        And(Bool(True), Bool(False)),
+        Or(Bool(False), Not(Bool(False))),
+        Not(And(Bool(True), Or(Bool(False), Bool(True)))),
+        And(Or(Bool(True), Bool(False)), Not(And(Bool(False), Bool(True)))),
     ]
-    query = And(Eq(Field("city"), "Lviv"),
-                And(Eq(Field("active"), True),
-                    Not(Or(Eq(Field("age"), 20), Eq(Field("age"), 22)))))
-    print("Запит:", render_query(query))
-    print("\nРезультати фільтрації:")
-    for record in records:
-        if eval_query(query, record):
-            print(f"- {record['name']}: {record}")
+    print("Логічні вирази:")
+    for number, expr in enumerate(expressions, start=1):
+        print(
+            f"{number}. {render(expr)} = {eval_expr(expr)} "
+            f"(вузлів: {node_count(expr)}, глибина: {depth(expr)})"
+        )
+
+    print("\nОбчислення через Protocol Evaluable:")
+    print(evaluate_all(Formula(expr) for expr in expressions))
+
+
 if __name__ == "__main__":
     main()

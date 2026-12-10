@@ -1,4 +1,8 @@
-Запит: (city == 'Lviv' AND (active == True AND (NOT (age == 20 OR age == 22))))
+Логічні вирази:
+1. (True AND False) = False (вузлів: 3, глибина: 2)
+2. (False OR (NOT False)) = True (вузлів: 4, глибина: 3)
+3. (NOT (True AND (False OR True))) = False (вузлів: 6, глибина: 4)
+4. ((True OR False) AND (NOT (False AND True))) = True (вузлів: 8, глибина: 4)
 
-Результати фільтрації:
-- Sofiia: {'name': 'Sofiia', 'age': 19, 'city': 'Lviv', 'active': True}
+Обчислення через Protocol Evaluable:
+[False, True, False, True]

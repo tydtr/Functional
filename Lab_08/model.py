@@ -1,29 +1,42 @@
+"""ADT логічних виразів: Bool, And, Or, Not."""
+
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Literal, Protocol, TypeAlias, Union
-Scalar: TypeAlias = str | int | float | bool | None
-ComparisonOperator: TypeAlias = Literal["=="]
+
 LogicalOperator: TypeAlias = Literal["and", "or", "not"]
-Operator: TypeAlias = Union[ComparisonOperator, LogicalOperator]
-class SupportsRecordLookup(Protocol):
-    def __getitem__(self, key: str) -> object: ...
+
+
+class Evaluable(Protocol):
+    """Структурний контракт: будь-який об'єкт, що можна обчислити до bool."""
+
+    def evaluate(self) -> bool: ...
+
+
 @dataclass(frozen=True)
-class Field:
-    name: str
-@dataclass(frozen=True)
-class Eq:
-    field: Field
-    value: Scalar
-    operator: ComparisonOperator = "=="
+class Bool:
+    value: bool
+
+
 @dataclass(frozen=True)
 class And:
-    left: Query
-    right: Query
+    left: Expr
+    right: Expr
+    operator: Literal["and"] = "and"
+
+
 @dataclass(frozen=True)
 class Or:
-    left: Query
-    right: Query
+    left: Expr
+    right: Expr
+    operator: Literal["or"] = "or"
+
+
 @dataclass(frozen=True)
 class Not:
-    query: Query
-Query: TypeAlias = Union[Eq, And, Or, Not]
+    operand: Expr
+    operator: Literal["not"] = "not"
+
+
+Expr: TypeAlias = Union[Bool, And, Or, Not]

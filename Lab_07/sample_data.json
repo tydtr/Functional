@@ -1,51 +1,72 @@
 [
   {
-    "student": "  oleksandr kovalenko ",
-    "lab": "1",
-    "score": "92",
-    "attempts": "1",
-    "submitted": "true"
+    "name": "  laptop  pro 15 ",
+    "category": "electronics",
+    "price": "1299.99",
+    "rating": "4.7",
+    "stock": "5"
   },
   {
-    "student": "maria shevchenko",
-    "lab": "1",
-    "score": "96.5",
-    "attempts": "2",
-    "submitted": true
+    "name": "wireless mouse",
+    "category": "accessories",
+    "price": 24.5,
+    "rating": 4.4,
+    "stock": 40
   },
   {
-    "student": "ivan petrenko",
-    "lab": "2",
-    "score": "88",
-    "attempts": "1",
-    "submitted": "yes"
+    "name": "Mechanical keyboard",
+    "category": " accessories ",
+    "price": 89,
+    "rating": 4.8,
+    "stock": 12
   },
   {
-    "student": "anna melnyk",
-    "lab": "2",
-    "score": "100",
-    "attempts": "1",
-    "submitted": false
+    "name": "usb-c cable",
+    "category": "accessories",
+    "price": "7.99",
+    "rating": "4.4",
+    "stock": "0"
   },
   {
-    "student": "sofia bondar",
-    "lab": "3",
-    "score": "91",
-    "attempts": "3",
-    "submitted": "true"
+    "name": "4k monitor",
+    "category": "electronics",
+    "price": 349,
+    "rating": 4.6,
+    "stock": 8
   },
   {
-    "student": "danylo kravets",
-    "lab": "3",
-    "score": "84.5",
-    "attempts": "1",
-    "submitted": "true"
+    "name": "desk lamp",
+    "category": "home",
+    "price": 29.9,
+    "rating": 4.1,
+    "stock": 25
   },
   {
-    "student": "olena tkach",
-    "lab": "4",
-    "score": "79",
-    "attempts": "2",
-    "submitted": "false"
+    "name": "office chair",
+    "category": "furniture",
+    "price": "199",
+    "rating": "4.5",
+    "stock": "0"
+  },
+  {
+    "name": "standing desk",
+    "category": "furniture",
+    "price": 459,
+    "rating": 4.7,
+    "stock": 3
+  },
+  {
+    "name": "webcam hd",
+    "category": "electronics",
+    "price": 59.9,
+    "rating": 4.2,
+    "stock": 15
+  },
+  {
+    "name": "noise cancelling headphones",
+    "category": "electronics",
+    "price": "249",
+    "rating": "4.8",
+    "stock": "7"
   }
 ]

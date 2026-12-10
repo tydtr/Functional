@@ -1,10 +1,9 @@
-"""Рекурсивні та ітеративні алгоритми для задачі про рюкзак 0/1."""
+"""Рекурсивні та ітеративні алгоритми: факторіал і біноміальні коефіцієнти."""
+
 from __future__ import annotations
 
-from functools import lru_cache
-from typing import Protocol, TypeAlias
-
-Item: TypeAlias = tuple[int, int]  # (вага, цінність)
+from functools import cache
+from typing import Protocol
 
 
 class CacheStatistics(Protocol):
@@ -23,97 +22,100 @@ class CacheStatistics(Protocol):
     def currsize(self) -> int: ...
 
 
-def _validate(items: tuple[Item, ...], capacity: int) -> None:
-    """Перевіряє вхідні дані та не допускає неоднозначних значень."""
-    if isinstance(capacity, bool) or not isinstance(capacity, int):
-        raise TypeError("Місткість рюкзака має бути цілим числом.")
-    if capacity < 0:
-        raise ValueError("Місткість рюкзака не може бути від'ємною.")
-    for index, item in enumerate(items):
-        if not isinstance(item, tuple) or len(item) != 2:
-            raise TypeError(f"Предмет {index} має бути парою (вага, цінність).")
-        weight, value = item
-        if isinstance(weight, bool) or not isinstance(weight, int):
-            raise TypeError("Вага предмета має бути цілим числом.")
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise TypeError("Цінність предмета має бути цілим числом.")
-        if weight <= 0:
-            raise ValueError("Вага кожного предмета має бути більшою за нуль.")
-        if value < 0:
-            raise ValueError("Цінність предмета не може бути від'ємною.")
+def _validate(value: int, name: str) -> None:
+    """Перевіряє, що значення є цілим невід'ємним числом (bool відхиляється)."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"Параметр {name} має бути цілим числом.")
+    if value < 0:
+        raise ValueError(f"Параметр {name} не може бути від'ємним.")
 
 
-def knapsack_recursive(items: tuple[Item, ...], capacity: int) -> int:
-    """Наївне рекурсивне розв'язання без мемоізації."""
-    normalized = tuple(items)
-    _validate(normalized, capacity)
-
-    def solve(index: int, remaining: int) -> int:
-        if index == len(normalized) or remaining == 0:
-            return 0
-        weight, value = normalized[index]
-        if weight > remaining:
-            return solve(index + 1, remaining)
-        return max(
-            solve(index + 1, remaining),
-            value + solve(index + 1, remaining - weight),
-        )
-
-    return solve(0, capacity)
+# ---------------------------------------------------------------- факторіал
 
 
-class KnapsackSolver:
-    """Мемоізований розв'язувач; ключ кешу — (index, capacity)."""
+def factorial_recursive(n: int) -> int:
+    """Чистий рекурсивний факторіал: n! = n * (n - 1)!, база 0! = 1! = 1."""
+    _validate(n, "n")
 
-    def __init__(self, items: tuple[Item, ...], capacity: int) -> None:
-        self.items = tuple(items)
-        _validate(self.items, capacity)
-        self.capacity = capacity
+    def fact(m: int) -> int:
+        if m <= 1:
+            return 1
+        return m * fact(m - 1)
 
-    @lru_cache(maxsize=None)
-    def _solve(self, index: int, remaining: int) -> int:
-        if index == len(self.items) or remaining == 0:
-            return 0
-        weight, value = self.items[index]
-        if weight > remaining:
-            return self._solve(index + 1, remaining)
-        return max(
-            self._solve(index + 1, remaining),
-            value + self._solve(index + 1, remaining - weight),
-        )
-
-    def solve(self) -> int:
-        """Повертає максимальну сумарну цінність предметів."""
-        return self._solve(0, self.capacity)
-
-    def cache_info(self) -> CacheStatistics:
-        """Повертає статистику кешу functools.lru_cache."""
-        return self._solve.cache_info()
-
-    def cache_clear(self) -> None:
-        """Очищає кеш мемоізованих станів."""
-        self._solve.cache_clear()
+    return fact(n)
 
 
-def knapsack_memoized(items: tuple[Item, ...], capacity: int) -> int:
-    """Зручна функція-обгортка для мемоізованого розв'язання."""
-    return KnapsackSolver(tuple(items), capacity).solve()
+def factorial_tail(n: int, acc: int = 1) -> int:
+    """Псевдо-хвостова рекурсія: у CPython TCO немає, тому стек все одно росте."""
+    _validate(n, "n")
+    _validate(acc, "acc")
+    if n <= 1:
+        return acc
+    return factorial_tail(n - 1, acc * n)
 
 
-def knapsack_iterative(items: tuple[Item, ...], capacity: int) -> int:
-    """Ітеративне DP-рішення з одновимірним масивом."""
-    normalized = tuple(items)
-    _validate(normalized, capacity)
-    dp = [0] * (capacity + 1)
-    for weight, value in normalized:
-        for current_capacity in range(capacity, weight - 1, -1):
-            dp[current_capacity] = max(
-                dp[current_capacity],
-                value + dp[current_capacity - weight],
-            )
-    return dp[capacity]
+def factorial_iterative(n: int) -> int:
+    """Ітеративний факторіал: не використовує стек викликів."""
+    _validate(n, "n")
+    result = 1
+    for factor in range(2, n + 1):
+        result *= factor
+    return result
 
 
-def example_items() -> tuple[Item, ...]:
-    """Повертає набір предметів для демонстрації."""
-    return ((2, 12), (1, 10), (3, 20), (2, 15), (4, 25))
+# ------------------------------------------------- біноміальні коефіцієнти
+
+
+def binomial_recursive(n: int, k: int) -> int:
+    """Наївна рекурсія за правилом Паскаля: C(n,k) = C(n-1,k-1) + C(n-1,k)."""
+    _validate(n, "n")
+    _validate(k, "k")
+    if k > n:
+        return 0
+
+    def comb(a: int, b: int) -> int:
+        if b == 0 or b == a:
+            return 1
+        return comb(a - 1, b - 1) + comb(a - 1, b)
+
+    return comb(n, k)
+
+
+@cache
+def _binomial_cached(n: int, k: int) -> int:
+    """Мемоізований крок правила Паскаля; ключ кешу — пара (n, k)."""
+    if k == 0 or k == n:
+        return 1
+    return _binomial_cached(n - 1, k - 1) + _binomial_cached(n - 1, k)
+
+
+def binomial_memoized(n: int, k: int) -> int:
+    """C(n,k) за правилом Паскаля з кешуванням підзадач через lru_cache."""
+    _validate(n, "n")
+    _validate(k, "k")
+    if k > n:
+        return 0
+    return _binomial_cached(n, k)
+
+
+def binomial_cache_info() -> CacheStatistics:
+    """Повертає статистику кешу functools.lru_cache."""
+    return _binomial_cached.cache_info()
+
+
+def binomial_cache_clear() -> None:
+    """Очищає кеш мемоізованих станів."""
+    _binomial_cached.cache_clear()
+
+
+def binomial_iterative(n: int, k: int) -> int:
+    """Ітеративне ДП: один рядок трикутника Паскаля, що оновлюється справа наліво."""
+    _validate(n, "n")
+    _validate(k, "k")
+    if k > n:
+        return 0
+    row = [1] + [0] * k
+    for i in range(1, n + 1):
+        for j in range(min(i, k), 0, -1):
+            row[j] += row[j - 1]
+    return row[k]

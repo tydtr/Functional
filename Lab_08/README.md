@@ -1,11 +1,11 @@
-# Лабораторна робота №8 — варіант 15
+# Лабораторна робота №8 — варіант 2
 ## Тема
-Абстрактне дерево запитів: `Field`, `Eq`, `And`, `Or`, `Not`.
+Логічні вирази: `Bool`, `And`, `Or`, `Not`.
 
-Реалізовано незмінні dataclass-вузли, рекурсивний `Query` через `Union`/`TypeAlias`, `Literal` для операторів, `Protocol` `SupportsRecordLookup`, чисті `eval_query()` і `render_query()` з `match/case`, а також помилку `QueryEvaluationError` для відсутнього поля.
+Реалізовано незмінні dataclass-вузли, рекурсивний `Expr` через `Union`/`TypeAlias`, `Literal["and", "or", "not"]` для операторів, `Protocol` `Evaluable` для об'єктів, що можуть бути обчислені, а також чисті функції `eval_expr()`, `render()`, `node_count()` і `depth()` з `match/case`.
 
 ## Структура
-`model.py`, `evaluator.py`, `pretty.py`, `main.py`, `tests/test_query.py`, `mypy.ini`, `pyproject.toml`.
+`model.py`, `evaluator.py`, `pretty.py`, `main.py`, `tests/test_expr.py`, `mypy.ini`, `pyproject.toml`, `screenshots/`, `report/`.
 
 ## Запуск
 ```bash

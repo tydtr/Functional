@@ -1,30 +1,30 @@
 """Невеликий benchmark для порівняння реалізацій."""
-from timeit import timeit
 
 from algorithms import (
-    KnapsackSolver,
-    knapsack_iterative,
-    knapsack_recursive,
+    binomial_cache_clear,
+    binomial_iterative,
+    binomial_memoized,
+    binomial_recursive,
+    factorial_iterative,
+    factorial_recursive,
 )
+from main import BINOMIAL_K, BINOMIAL_N, FACTORIAL_N, run_benchmark
 
 
 def test_performance_comparison():
-    items = tuple((index % 7 + 1, index % 13 + 3) for index in range(22))
-    capacity = 35
+    results = run_benchmark()
+    binomial = results["binomial"]
+    factorial = results["factorial"]
 
-    recursive_time = timeit(
-        lambda: knapsack_recursive(items, capacity), number=3
-    )
-    memoized_time = timeit(
-        lambda: KnapsackSolver(items, capacity).solve(), number=3
-    )
-    iterative_time = timeit(
-        lambda: knapsack_iterative(items, capacity), number=3
-    )
+    binomial_cache_clear()
+    expected = binomial_iterative(BINOMIAL_N, BINOMIAL_K)
+    assert binomial_recursive(BINOMIAL_N, BINOMIAL_K) == expected
+    assert binomial_memoized(BINOMIAL_N, BINOMIAL_K) == expected
+    assert factorial_recursive(FACTORIAL_N) == factorial_iterative(FACTORIAL_N)
 
-    assert knapsack_recursive(items, capacity) == knapsack_iterative(
-        items, capacity
-    )
-    assert recursive_time > 0
-    assert memoized_time > 0
-    assert iterative_time > 0
+    assert binomial["memoized"] > 0
+    assert binomial["iterative"] > 0
+    assert factorial["recursive"] > 0
+    assert factorial["iterative"] > 0
+    # експоненційна наївна рекурсія має бути суттєво повільнішою за кеш
+    assert binomial["naive"] > binomial["memoized"]

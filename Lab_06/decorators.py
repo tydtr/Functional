@@ -1,28 +1,15 @@
-"""Параметризовані декоратори таймінгу, повторів і кешування."""
+"""Параметризовані декоратори таймінгу та повторних спроб (retries)."""
+
 from __future__ import annotations
 
 import functools
 import random
-import threading
 import time
 from collections.abc import Callable
-from typing import Any, Hashable, Literal, ParamSpec, Protocol, TypeVar, cast
+from typing import Literal, ParamSpec, TypeVar
 
 P = ParamSpec("P")
 R = TypeVar("R")
-R_co = TypeVar("R_co", covariant=True)
-
-
-class CachedFunction(Protocol[P, R_co]):
-    """Callable returned by ``cached``, including its cache controls."""
-
-    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R_co: ...
-
-    def cache_clear(self) -> None: ...
-
-    def cache_invalidate(
-        self, predicate: Callable[[tuple[Any, ...], dict[str, Any]], bool]
-    ) -> int: ...
 
 
 def timed(
@@ -48,13 +35,15 @@ def timed(
             finally:
                 elapsed = (clock() - started) * factor
                 logger(f"[timed] {name} took {elapsed:.3f} {unit}")
+
         return wrapper
+
     return decorator
 
 
 def retries(
     attempts: int = 3,
-    exceptions: tuple[type[BaseException], ...] = (Exception,),
+    exceptions: tuple[type[BaseException], ...] = (TimeoutError, ConnectionError),
     delay: float = 0.0,
     backoff: float = 1.0,
     jitter: float = 0.0,
@@ -63,7 +52,11 @@ def retries(
     logger: Callable[[str], None] = lambda _message: None,
     random_fn: Callable[[], float] = random.random,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
-    """Повторює виклик після заданих винятків із backoff та jitter."""
+    """Повторює виклик після заданих винятків із backoff та jitter.
+
+    Затримка перед спробою i + 1: delay * backoff**(i - 1) + random_fn() * jitter.
+    Інші винятки (не з ``exceptions``) пробрасуються одразу, без повторів.
+    """
     if attempts < 1:
         raise ValueError("attempts має бути не менше 1.")
     if delay < 0 or jitter < 0 or backoff < 1:
@@ -84,71 +77,47 @@ def retries(
                     wait = delay * (backoff ** (attempt - 1))
                     if jitter:
                         wait += random_fn() * jitter
-                    logger(f"[retries] attempt {attempt} failed; wait {wait:.3f}s")
+                    logger(
+                        f"[retries] attempt {attempt} failed: {error!r}; "
+                        f"wait {wait:.3f}s"
+                    )
                     sleep(wait)
             assert last_error is not None
             raise last_error
+
         return wrapper
+
     return decorator
 
 
-def make_key(args: tuple[Any, ...], kwargs: dict[str, Any]) -> Hashable:
-    """Формує ключ кешу; аргументи мають бути хешованими."""
-    try:
-        key = (args, tuple(sorted(kwargs.items())))
-        hash(key)
-        return key
-    except TypeError as error:
-        raise TypeError("Аргументи функції мають бути хешованими.") from error
-
-
-def cached(
+def reliable(
+    label: str | None = None,
     *,
-    ttl: float | None = None,
-    time_fn: Callable[[], float] = time.time,
-) -> Callable[[Callable[P, R]], CachedFunction[P, R]]:
-    """Кешує результати з необов'язковим TTL та інвалідацією записів."""
-    if ttl is not None and ttl < 0:
-        raise ValueError("ttl не може бути від'ємним.")
+    attempts: int = 3,
+    exceptions: tuple[type[BaseException], ...] = (TimeoutError, ConnectionError),
+    delay: float = 0.0,
+    backoff: float = 1.0,
+    jitter: float = 0.0,
+    unit: Literal["s", "ms", "us"] = "ms",
+    sleep: Callable[[float], None] = time.sleep,
+    logger: Callable[[str], None] = print,
+    clock: Callable[[], float] = time.perf_counter,
+    random_fn: Callable[[], float] = random.random,
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Композиція timed(retries(func)): час вимірюється для всіх спроб разом."""
+    retry_layer = retries(
+        attempts,
+        exceptions,
+        delay,
+        backoff,
+        jitter,
+        sleep=sleep,
+        logger=logger,
+        random_fn=random_fn,
+    )
+    timing_layer = timed(label, unit=unit, logger=logger, clock=clock)
 
-    def decorator(func: Callable[P, R]) -> CachedFunction[P, R]:
-        cache: dict[Hashable, tuple[float | None, R]] = {}
-        # Lock the computation too, so simultaneous misses share one result.
-        lock = threading.RLock()
+    def decorator(func: Callable[P, R]) -> Callable[P, R]:
+        return timing_layer(retry_layer(func))
 
-        @functools.wraps(func)
-        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            key = make_key(args, kwargs)
-            with lock:
-                now = time_fn()
-                entry = cache.get(key)
-                if entry is not None:
-                    expires_at, value = entry
-                    if expires_at is None or now < expires_at:
-                        return value
-                    del cache[key]
-                value = func(*args, **kwargs)
-                expires_at = None if ttl is None else time_fn() + ttl
-                cache[key] = (expires_at, value)
-                return value
-
-        def cache_clear() -> None:
-            with lock:
-                cache.clear()
-
-        def cache_invalidate(
-            predicate: Callable[[tuple[Any, ...], dict[str, Any]], bool]
-        ) -> int:
-            removed = 0
-            with lock:
-                for key in list(cache):
-                    args_key, kwargs_key = key
-                    if predicate(args_key, dict(kwargs_key)):
-                        del cache[key]
-                        removed += 1
-            return removed
-
-        setattr(wrapper, "cache_clear", cache_clear)
-        setattr(wrapper, "cache_invalidate", cache_invalidate)
-        return cast(CachedFunction[P, R], wrapper)
     return decorator

@@ -1,24 +1,27 @@
-=== Лабораторна робота 6 — варіант 15 ===
+=== Лабораторна робота 6 — варіант 2 ===
+Запит: https://api.example.com/v1/users/42?fields=id%2Cname | timeout = 5.0
 
-Порядок: cache_outer
-Перший виклик: {'user_id': 7, 'name': 'User 7'}
-Повторний виклик: {'user_id': 7, 'name': 'User 7'}
-Кількість звернень до сервісної функції: 3
-Лог:
-  [SERVICE] [retries] attempt 1 failed; wait 0.100s
-  [SERVICE] [retries] attempt 2 failed; wait 0.200s
-  [SERVICE] [timed] service took 1.000 ms
-Очищення кешу та повторний виклик:
-{'user_id': 7, 'name': 'User 7'}
+--- Успіх з першої спроби ---
+Результат: {'id': 42, 'name': 'Alice'}
+Звернень до API: 1
+  [API] [timed] get_user took 0.000 ms
 
-Порядок: retry_outer
-Перший виклик: {'user_id': 7, 'name': 'User 7'}
-Повторний виклик: {'user_id': 7, 'name': 'User 7'}
-Кількість звернень до сервісної функції: 3
-Лог:
-  [SERVICE] [retries] attempt 1 failed; wait 0.100s
-  [SERVICE] [retries] attempt 2 failed; wait 0.200s
-  [SERVICE] [timed] service took 1.000 ms
-  [SERVICE] [timed] service took 1.000 ms
-Очищення кешу та повторний виклик:
-{'user_id': 7, 'name': 'User 7'}
+--- Тимчасові збої, успіх на 3-й спробі ---
+Результат: {'id': 42, 'name': 'Alice'}
+Звернень до API: 3
+  [API] [retries] attempt 1 failed: TimeoutError('timeout'); wait 0.110s
+  [API] [retries] attempt 2 failed: ConnectionError('reset'); wait 0.210s
+  [API] [timed] get_user took 320.000 ms
+
+--- Вичерпано спроби ---
+Помилка: TimeoutError('t3')
+Звернень до API: 3
+  [API] [retries] attempt 1 failed: TimeoutError('t1'); wait 0.110s
+  [API] [retries] attempt 2 failed: TimeoutError('t2'); wait 0.210s
+  [API] [retries] failed after 3 attempts: TimeoutError('t3')
+  [API] [timed] get_user took 320.000 ms
+
+--- Помилка клієнта не повторюється ---
+Помилка: ApiError('HTTP 404')
+Звернень до API: 1
+  [API] [timed] get_user took 0.000 ms
