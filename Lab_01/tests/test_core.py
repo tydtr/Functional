@@ -1,153 +1,70 @@
-
 from copy import deepcopy
 
-import pytest
-
-from core import (
-    calculate_average,
-    calculate_bonus,
-    calculate_penalty,
-    check_qualification,
-    create_default_processor,
-    make_processor
-)
+from core import Employee, make_payroll_processor
 
 
-@pytest.fixture
-def sample_athletes():
+def create_processor():
+    return make_payroll_processor(
+        is_eligible=lambda employee: employee["active"],
+        apply_bonus=lambda salary, percent: salary * percent / 100,
+        apply_tax=lambda gross: gross * 0.18,
+    )
+
+
+def sample_employees() -> list[Employee]:
     return [
         {
-            "id": 1,
-            "name": "Олександр",
-            "attempts": [60.0, 70.0, 80.0],
-            "status": "completed",
-            "category": "professional"
+            "id": 1, "name": "Ivan", "hours": 100,
+            "rate": 200, "bonus": 10, "active": True,
         },
         {
-            "id": 2,
-            "name": "Марія",
-            "attempts": [40.0, 50.0, 60.0],
-            "status": "completed",
-            "category": "senior"
+            "id": 2, "name": "Olena", "hours": 80,
+            "rate": 150, "bonus": 5, "active": False,
         },
-        {
-            "id": 3,
-            "name": "Андрій",
-            "attempts": [30.0, 40.0],
-            "status": "disqualified",
-            "category": "junior"
-        }
     ]
 
 
-# Тест 1. Перевірка агрегації
-def test_calculate_average():
-    assert calculate_average([60.0, 70.0, 80.0]) == 70.0
-    assert calculate_average([]) == 0.0
+def test_only_active_employees_are_processed():
+    result = create_processor()(sample_employees())
+    assert result["count"] == 1
+    assert result["employees"][0]["name"] == "Ivan"
 
 
-# Тест 2. Перевірка бонусів
-def test_calculate_bonus():
-    assert calculate_bonus("junior") == 5.0
-    assert calculate_bonus("senior") == 10.0
-    assert calculate_bonus("professional") == 15.0
-    assert calculate_bonus("unknown") == 0.0
+def test_salary_calculation_is_correct():
+    result = create_processor()(sample_employees())
+    employee = result["employees"][0]
+
+    assert employee["base_salary"] == 20000
+    assert employee["bonus_amount"] == 2000
+    assert employee["gross_salary"] == 22000
+    assert employee["tax_amount"] == 3960
+    assert employee["net_salary"] == 18040
+    assert result["total_payroll"] == 18040
 
 
-# Тест 3. Перевірка штрафів
-def test_calculate_penalty():
-    athlete = {
-        "id": 1,
-        "name": "Тест",
-        "attempts": [10.0, 20.0, 30.0],
-        "status": "completed",
-        "category": "junior"
-    }
+def test_referential_transparency():
+    employees = sample_employees()
+    processor = create_processor()
 
-    assert calculate_penalty(athlete) == 0.0
-
-    athlete_many_attempts = {
-        **athlete,
-        "attempts": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]
-    }
-
-    assert calculate_penalty(athlete_many_attempts) == 5.0
+    assert processor(employees) == processor(employees)
 
 
-# Тест 4. Перевірка кваліфікації
-def test_check_qualification():
-    assert check_qualification(75.0, "professional") is True
-    assert check_qualification(50.0, "professional") is False
-    assert check_qualification(40.0, "junior") is True
+def test_input_is_not_mutated():
+    employees = sample_employees()
+    original = deepcopy(employees)
+
+    create_processor()(employees)
+
+    assert employees == original
 
 
-# Тест 5. Перевірка референтної прозорості
-def test_referential_transparency(sample_athletes):
-    processor = create_default_processor()
-
-    result1 = processor(sample_athletes)
-    result2 = processor(sample_athletes)
-
-    assert result1 == result2
-
-
-# Тест 6. Перевірка відсутності мутацій
-def test_no_mutation(sample_athletes):
-    processor = create_default_processor()
-
-    original = deepcopy(sample_athletes)
-
-    processor(sample_athletes)
-
-    assert sample_athletes == original
-
-
-# Тест 7. Перевірка фільтрації за статусом
-def test_status_filter(sample_athletes):
-    processor = create_default_processor()
-
-    result = processor(sample_athletes)
-
-    assert result["count"] == 2
-
-
-# Тест 8. Перевірка Callable-політик
-def test_callable_policies(sample_athletes):
-    processor = make_processor(
-        aggregate=lambda attempts: sum(attempts),
-        apply_bonus=lambda category: 20.0,
-        apply_penalty=lambda athlete: 0.0,
-        qualify=lambda result, category: result >= 100
+def test_callable_policies_can_be_changed():
+    processor = make_payroll_processor(
+        is_eligible=lambda employee: employee["active"],
+        apply_bonus=lambda salary, percent: 500,
+        apply_tax=lambda gross: 0,
     )
+    result = processor(sample_employees())
 
-    result = processor(sample_athletes)
-
-    athletes = result["results"]
-
-    assert athletes[0]["average_result"] == 210.0
-    assert athletes[0]["bonus"] == 20.0
-    assert athletes[0]["final_result"] == 230.0
-    assert athletes[0]["qualified"] is True
-
-
-# Тест 9. Перевірка створення нового результату
-def test_new_result_does_not_modify_original(sample_athletes):
-    processor = create_default_processor()
-
-    result = processor(sample_athletes)
-
-    assert "final_result" not in sample_athletes[0]
-    assert "final_result" in result["results"][0]
-    assert sample_athletes[0]["attempts"] is not result["results"][0]["attempts"]
-
-
-# Тест 10. Перевірка порожнього списку
-def test_empty_athletes():
-    processor = create_default_processor()
-
-    result = processor([])
-
-    assert result["count"] == 0
-    assert result["qualified_count"] == 0
-    assert result["not_qualified_count"] == 0
-    assert result["results"] == []
+    assert result["employees"][0]["bonus_amount"] == 500
+    assert result["employees"][0]["net_salary"] == 20500

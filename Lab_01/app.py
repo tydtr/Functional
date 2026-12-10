@@ -1,83 +1,47 @@
-
-from core import create_default_processor
-
-
-# Демонстраційні дані спортсменів
-athletes = [
-    {
-        "id": 1,
-        "name": "Олександр",
-        "attempts": [65.0, 70.0, 75.0],
-        "status": "completed",
-        "category": "professional"
-    },
-    {
-        "id": 2,
-        "name": "Марія",
-        "attempts": [40.0, 45.0, 50.0],
-        "status": "completed",
-        "category": "senior"
-    },
-    {
-        "id": 3,
-        "name": "Андрій",
-        "attempts": [25.0, 30.0, 35.0],
-        "status": "completed",
-        "category": "junior"
-    },
-    {
-        "id": 4,
-        "name": "Софія",
-        "attempts": [80.0, 85.0],
-        "status": "disqualified",
-        "category": "professional"
-    },
-    {
-        "id": 5,
-        "name": "Дмитро",
-        "attempts": [35.0, 40.0, 45.0],
-        "status": "completed",
-        "category": "junior"
-    }
-]
+from core import Employee, make_payroll_processor
 
 
-# Функція виведення звіту
 def render_report(result: dict[str, object]) -> None:
-    print("\n" + "=" * 55)
-    print("          РЕЗУЛЬТАТИ СПОРТИВНИХ ЗМАГАНЬ")
-    print("=" * 55)
+    print("PAYROLL REPORT")
+    print("-" * 50)
 
-    print(f"\nОброблено спортсменів: {result['count']}")
-    print(f"Кваліфіковано: {result['qualified_count']}")
-    print(f"Не кваліфіковано: {result['not_qualified_count']}")
+    for employee in result["employees"]:
+        print(
+            f'{employee["name"]}: '
+            f'base={employee["base_salary"]:.2f}, '
+            f'bonus={employee["bonus_amount"]:.2f}, '
+            f'tax={employee["tax_amount"]:.2f}, '
+            f'net={employee["net_salary"]:.2f}'
+        )
 
-    print("\nДетальні результати:")
-    print("-" * 55)
-
-    for athlete in result["results"]:
-        print(f"\nID: {athlete['id']}")
-        print(f"Ім'я: {athlete['name']}")
-        print(f"Категорія: {athlete['category']}")
-        print(f"Спроби: {athlete['attempts']}")
-        print(f"Середній результат: {athlete['average_result']:.2f}")
-        print(f"Бонус: +{athlete['bonus']:.2f}")
-        print(f"Штраф: -{athlete['penalty']:.2f}")
-        print(f"Підсумковий результат: {athlete['final_result']:.2f}")
-
-        if athlete["qualified"]:
-            print("Кваліфікація: ПРОЙШОВ")
-        else:
-            print("Кваліфікація: НЕ ПРОЙШОВ")
-
-    print("\n" + "=" * 55)
+    print("-" * 50)
+    print(f'Active employees: {result["count"]}')
+    print(f'Total payroll: {result["total_payroll"]:.2f}')
 
 
 def main() -> None:
-    processor = create_default_processor()
+    employees: list[Employee] = [
+        {
+            "id": 1, "name": "Ivan", "hours": 160,
+            "rate": 200, "bonus": 10, "active": True,
+        },
+        {
+            "id": 2, "name": "Olena", "hours": 150,
+            "rate": 180, "bonus": 5, "active": True,
+        },
+        {
+            "id": 3, "name": "Petro", "hours": 120,
+            "rate": 190, "bonus": 15, "active": False,
+        },
+    ]
 
-    result = processor(athletes)
+    processor = make_payroll_processor(
+        is_eligible=lambda employee: employee["active"],
+        apply_bonus=lambda salary, percent: salary * percent / 100,
+        apply_tax=lambda gross: gross * 18 / 100,
+    )
 
+    result = processor(employees)
     render_report(result)
 
 
